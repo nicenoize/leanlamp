@@ -15,6 +15,10 @@ export class BrainStore {
   async getAll() { throw new Error('BrainStore.getAll is not implemented'); }
   async close() {}
 
+  // Scoped stores can reject a completed search if its sources changed while
+  // ranking. A corpus cache hit alone says nothing about source eligibility.
+  async assertReadCurrent() {}
+
   /**
    * Reclaim storage the backend no longer needs. TOTAL and uniform: a backend
    * with nothing to compact says so instead of not existing.

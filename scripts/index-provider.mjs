@@ -149,6 +149,7 @@ export async function lexicalSearch(query, opts = {}) {
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, topK);
+  await store.assertReadCurrent();
   return { results, warning: LEXICAL_FALLBACK_WARNING };
 }
 

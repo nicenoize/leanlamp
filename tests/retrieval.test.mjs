@@ -247,3 +247,33 @@ test('retrieve: BRAIN_QUERY_EXPAND off is byte-identical; on, a word-form varian
     if (prevQuiet === undefined) delete process.env.BRAIN_QUIET; else process.env.BRAIN_QUIET = prevQuiet;
   }
 });
+
+test('retrieve checks the source snapshot after scoring, even on a corpus cache hit', async () => {
+  const { retrieve } = await import('../scripts/retrieval.mjs');
+  const embedder = { embed: async () => [1] };
+  for (const dense of [true, false]) {
+    let reads = 0, checks = 0, valid = true;
+    const records = [{ id: 'a', file: 'a.md', text: 'quartz', vector: [1] }];
+    const store = {
+      async corpusVersion() { return 'same-index'; },
+      async getAll() { reads++; return records; },
+      async search() { return records; },
+      async assertReadCurrent() {
+        checks++;
+        if (!valid) throw Error('sources changed');
+      }
+    };
+    const opts = { dense, lexicalUnion: true, broadCandidates: false };
+    const search = trace => retrieve('quartz', store, embedder, { ...opts, trace });
+    const trace = {};
+    assert.equal((await search(trace))[0].id, 'a');
+    assert.equal(trace.scored[0].id, 'a');
+    // Scoring copies the record after the last store read, including on cache hits.
+    Object.defineProperty(records[0], 'late', { enumerable: true, get() { valid = false; } });
+    const denied = {};
+    await assert.rejects(search(denied), /sources changed/);
+    assert.deepEqual(denied, {});
+    assert.equal(reads, 1);
+    assert.equal(checks, 2);
+  }
+});

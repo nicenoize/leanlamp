@@ -85,6 +85,15 @@ export function staleBanner(records = [], opts = {}) {
 export const DEFAULT_TOP_K = Number(process.env.BRAIN_TOP_K || 12);
 
 export async function retrieve(query, store, embedder, opts = {}) {
+  // Keep diagnostics private until the same check that releases the hits.
+  const trace = opts.trace && typeof opts.trace === 'object' ? {} : null;
+  const results = await rank(query, store, embedder, trace ? { ...opts, trace } : opts);
+  await store.assertReadCurrent?.();
+  if (trace) Object.assign(opts.trace, trace);
+  return results;
+}
+
+async function rank(query, store, embedder, opts) {
   const topK = Number(opts.topK || DEFAULT_TOP_K);
   const candidates = Number(opts.candidates || process.env.BRAIN_CANDIDATES || Math.max(topK * 8, 32));
   const filter = opts.filter || {};

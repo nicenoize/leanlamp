@@ -192,3 +192,13 @@ test('builtin provider selected when @xenova/transformers is resolvable', async 
     assert.equal(provider.dims, 384);
   });
 });
+
+test('lexical fallback rejects results if the source snapshot expired', async (t) => {
+  const { JsonStore } = await import('../scripts/store.mjs');
+  const dir = makeFixtureRepo();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const jsonPath = path.join(dir, '.project-brain', 'search_index.json');
+  assert.equal((await lexicalSearch('billing', { jsonPath })).results[0].id, 'r2');
+  t.mock.method(JsonStore.prototype, 'assertReadCurrent', async () => { throw Error('sources changed'); });
+  await assert.rejects(lexicalSearch('billing', { jsonPath }), /sources changed/);
+});
